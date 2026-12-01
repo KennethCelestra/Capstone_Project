@@ -1007,7 +1007,8 @@ class AdminController extends Controller
                 $toSubmit[] = ['college' => 'ALL', 'dean' => $globalDean];
             }
         } else {
-            // Per-college Dean approval: every enrolled college must have a Dean
+            // Per-college Dean approval: submit all enrolled colleges that have a Dean;
+            // report any colleges still missing a Dean without blocking the others.
             $missingDeans = [];
             foreach ($enrolledColleges as $col) {
                 $cur = $existingMap[$col]['status'] ?? null;
@@ -1022,7 +1023,7 @@ class AdminController extends Controller
                 }
             }
 
-            if (!empty($missingDeans)) {
+            if (empty($toSubmit) && !empty($missingDeans)) {
                 $this->setFlash('error', 'Cannot submit: please assign a Dean for college(s): ' . implode(', ', $missingDeans) . '.');
                 $this->redirect($back);
                 return;
@@ -1050,7 +1051,11 @@ class AdminController extends Controller
             $pdo->prepare("UPDATE clearances SET status = 'pending_approval' WHERE id = ?")->execute([$id]);
         }
 
-        $this->setFlash('success', 'Submitted for Dean approval: ' . implode(', ', $submittedLabels) . '.');
+        $msg = 'Submitted for Dean approval: ' . implode(', ', $submittedLabels) . '.';
+        if (!empty($missingDeans)) {
+            $msg .= ' Missing Dean for: ' . implode(', ', $missingDeans) . ' (still hidden until their Dean is assigned and submitted).';
+        }
+        $this->setFlash('success', $msg);
         $this->redirect($back);
     }
 

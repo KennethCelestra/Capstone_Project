@@ -287,9 +287,8 @@ CREATE TABLE IF NOT EXISTS `offices` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT INTO `offices` (`name`) VALUES
-('Library'), ('Cashier'), ('Guidance Office'),
-('Department Head'), ('Dean'), ('Director of Student Affairs'),
-('Registrar'), ('Department Office'), ('Dean Office')
+('Librarian'), ('Cashier'), ('Guidance Counselor'),
+('Department Head'), ('Dean'), ('Director of Student Affairs')
 ON DUPLICATE KEY UPDATE `id` = `id`;
 
 -- ------------------------------------------------

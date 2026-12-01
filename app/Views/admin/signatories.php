@@ -132,13 +132,12 @@
                             <option value="<?= htmlspecialchars($oName) ?>"><?= htmlspecialchars($oName) ?></option>
                         <?php endforeach; ?>
                     <?php else: ?>
-                        <option value="Library">Library</option>
+                        <option value="Librarian">Librarian</option>
                         <option value="Cashier">Cashier</option>
-                        <option value="Guidance Office">Guidance Office</option>
+                        <option value="Guidance Counselor">Guidance Counselor</option>
                         <option value="Department Head">Department Head</option>
                         <option value="Dean">Dean</option>
                         <option value="Director of Student Affairs">Director of Student Affairs</option>
-                        <option value="Registrar">Registrar</option>
                     <?php endif; ?>
                 </select>
             </div>
@@ -210,13 +209,12 @@
                             <option value="<?= htmlspecialchars($oName) ?>"><?= htmlspecialchars($oName) ?></option>
                         <?php endforeach; ?>
                     <?php else: ?>
-                        <option value="Library">Library</option>
+                        <option value="Librarian">Librarian</option>
                         <option value="Cashier">Cashier</option>
-                        <option value="Guidance Office">Guidance Office</option>
+                        <option value="Guidance Counselor">Guidance Counselor</option>
                         <option value="Department Head">Department Head</option>
                         <option value="Dean">Dean</option>
                         <option value="Director of Student Affairs">Director of Student Affairs</option>
-                        <option value="Registrar">Registrar</option>
                     <?php endif; ?>
                 </select>
             </div>

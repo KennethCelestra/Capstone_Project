@@ -36,22 +36,37 @@ function renderExitSignatories(array $signatories): string {
         return '<p style="text-align:center;font-style:italic;padding:8px 0;">No signatories assigned.</p>';
     }
 
-    $total = count($signatories);
+    // Separate Dean(s) so Dean is always centered at the very bottom of the form
+    $otherSigs = [];
+    $deanSigs  = [];
+    foreach ($signatories as $sig) {
+        if (stripos($sig['office'] ?? '', 'dean') !== false) {
+            $deanSigs[] = $sig;
+        } else {
+            $otherSigs[] = $sig;
+        }
+    }
+
     $html = '<div class="exit-sig-section">';
 
+    $total = count($otherSigs);
     for ($i = 0; $i < $total; $i += 2) {
         if ($i + 1 < $total) {
-            // Pair of 2
             $html .= '<div class="exit-sig-row">';
-            $html .= renderExitSigSlot($signatories[$i]);
-            $html .= renderExitSigSlot($signatories[$i + 1]);
+            $html .= renderExitSigSlot($otherSigs[$i]);
+            $html .= renderExitSigSlot($otherSigs[$i + 1]);
             $html .= '</div>';
         } else {
-            // Single remaining signatory (centered)
             $html .= '<div class="exit-sig-row-center">';
-            $html .= renderExitSigSlot($signatories[$i], true);
+            $html .= renderExitSigSlot($otherSigs[$i], true);
             $html .= '</div>';
         }
+    }
+
+    foreach ($deanSigs as $dean) {
+        $html .= '<div class="exit-sig-row-center">';
+        $html .= renderExitSigSlot($dean, true);
+        $html .= '</div>';
     }
 
     $html .= '</div>';
