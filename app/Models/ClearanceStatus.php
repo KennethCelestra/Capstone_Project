@@ -698,11 +698,15 @@ class ClearanceStatus extends Model
 
     /**
      * Get flagged students grouped by signatory for the Dean's overview panel.
-     * Optionally excludes a specific signatory (e.g. the Dean themselves).
+     * Excludes all Deans and optionally restricts students to the viewing Dean's scope.
      * Returns [ signatory_id => [ ['student_number', 'full_name', 'flag_note', 'office'], ... ], ... ]
      */
-    public function getFlaggedStudentsPerSignatory(int $clearanceId, ?int $excludeSignatoryId = null): array
-    {
+    public function getFlaggedStudentsPerSignatory(
+        int $clearanceId,
+        ?int $excludeSignatoryId = null,
+        ?string $scopeType = null,
+        ?string $scopeValue = null
+    ): array {
         $approvedSql = $this->approvedCollegeSql('cs.clearance_id', 'st.college');
         $sql = "
             SELECT sg.id AS signatory_id, sg.office, sg.full_name AS signatory_name,
@@ -713,6 +717,7 @@ class ClearanceStatus extends Model
             JOIN signatories sg ON sg.id = cs.signatory_id
             JOIN students st    ON st.id = cs.student_id
             WHERE cs.clearance_id = ? AND cs.status = 'flagged'
+              AND LOWER(sg.office) NOT LIKE '%dean%'
               AND {$approvedSql}
         ";
         $params = [$clearanceId];
@@ -720,6 +725,13 @@ class ClearanceStatus extends Model
         if ($excludeSignatoryId !== null) {
             $sql .= " AND sg.id != ?";
             $params[] = $excludeSignatoryId;
+        }
+        if ($scopeType === 'college' && !empty($scopeValue)) {
+            $sql .= " AND st.college = ?";
+            $params[] = $scopeValue;
+        } elseif ($scopeType === 'course' && !empty($scopeValue)) {
+            $sql .= " AND st.course = ?";
+            $params[] = $scopeValue;
         }
 
         $sql .= " ORDER BY sg.office ASC, st.last_name ASC, st.first_name ASC";
@@ -737,14 +749,18 @@ class ClearanceStatus extends Model
     }
 
     /**
-     * Get summary progress of all signatories assigned to a clearance.
-     * Optionally excludes a specific signatory (e.g. the Dean themselves).
+     * Get summary progress of non-Dean signatories assigned to a clearance.
+     * Excludes all Deans and optionally restricts students/offices to the viewing Dean's scope.
      */
-    public function getAllSignatoryProgressForClearance(int $clearanceId, ?int $excludeSignatoryId = null): array
-    {
+    public function getAllSignatoryProgressForClearance(
+        int $clearanceId,
+        ?int $excludeSignatoryId = null,
+        ?string $scopeType = null,
+        ?string $scopeValue = null
+    ): array {
         $approvedSql = $this->approvedCollegeSql('csig.clearance_id', 'st.college');
         $sql = "
-            SELECT sg.id AS signatory_id, sg.office, sg.full_name,
+            SELECT sg.id AS signatory_id, sg.office, sg.full_name, sg.scope_type, sg.scope_value,
                    COUNT(DISTINCT cst.student_id)                                   AS total,
                    COALESCE(SUM(cs.status IN ('signed','cleared')), 0)              AS signed_count,
                    COALESCE(SUM(cs.status = 'pending' OR cs.status IS NULL), 0)     AS pending_count,
@@ -757,6 +773,8 @@ class ClearanceStatus extends Model
                                          AND cs.signatory_id = sg.id 
                                          AND cs.student_id = st.id
             WHERE csig.clearance_id = ?
+              AND csig.is_final = 0
+              AND LOWER(sg.office) NOT LIKE '%dean%'
               AND {$approvedSql}
         ";
         $params = [$clearanceId];
@@ -765,6 +783,13 @@ class ClearanceStatus extends Model
             $sql .= " AND sg.id != ?";
             $params[] = $excludeSignatoryId;
         }
+        if ($scopeType === 'college' && !empty($scopeValue)) {
+            $sql .= " AND st.college = ?";
+            $params[] = $scopeValue;
+        } elseif ($scopeType === 'course' && !empty($scopeValue)) {
+            $sql .= " AND st.course = ?";
+            $params[] = $scopeValue;
+        }
 
         $sql .= "
               AND (
@@ -772,8 +797,16 @@ class ClearanceStatus extends Model
                   OR (sg.scope_type = 'college' AND sg.scope_value = st.college)
                   OR (sg.scope_type = 'course'  AND sg.scope_value = st.course)
               )
-            GROUP BY sg.id, sg.office, sg.full_name
-            ORDER BY sg.office ASC, sg.full_name ASC
+            GROUP BY sg.id, sg.office, sg.full_name, sg.scope_type, sg.scope_value
+            ORDER BY
+                CASE
+                    WHEN LOWER(sg.office) LIKE '%dean%' THEN 3
+                    WHEN LOWER(sg.office) LIKE '%dept%' OR LOWER(sg.office) LIKE '%department%' THEN 2
+                    ELSE 1
+                END ASC,
+                sg.office ASC,
+                sg.scope_value ASC,
+                sg.full_name ASC
         ";
 
         $stmt = $this->db->prepare($sql);

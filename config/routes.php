@@ -100,10 +100,6 @@ $routes = [
     'POST /signatory/confirm-all'                 => ['SignatoryController', 'confirmAll'],
     'POST /signatory/approvals/approve'           => ['SignatoryController', 'approveClearance'],
     'POST /signatory/approvals/reject'            => ['SignatoryController', 'rejectClearance'],
-    'POST /signatory/students/upload-requirement' => ['SignatoryController', 'uploadRequirement'],
-    'POST /signatory/students/delete-requirement' => ['SignatoryController', 'deleteRequirement'],
-    'GET /signatory/students/requirements'        => ['SignatoryController', 'getRequirementsJson'],
-    'GET /signatory/requirements/download'        => ['SignatoryController', 'downloadRequirement'],
     'POST /api/process-bg-emails'                 => ['SignatoryController', 'processBgEmails'],
 
     // ---- Public: Printable Clearance Form (token-secured, no login required) ----

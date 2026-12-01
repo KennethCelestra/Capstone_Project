@@ -17,6 +17,84 @@
     </div>
 </div>
 
+<?php if (!empty($pendingApprovals)): ?>
+<div class="card mb-4" style="background:var(--surface); border:1px solid #f59e0b; border-radius:12px; box-shadow:0 4px 14px rgba(245,158,11,0.15); overflow:hidden;">
+    <div style="padding:1rem 1.25rem; background:#fffbeb; border-bottom:1px solid #fde68a; display:flex; justify-content:space-between; align-items:center;">
+        <h4 style="margin:0; font-size:1.05rem; font-weight:700; color:#b45309;">
+            <i class="bi bi-shield-exclamation me-2"></i>Clearances Awaiting Your Approval (Dean)
+        </h4>
+        <span class="badge bg-warning text-dark"><?= count($pendingApprovals) ?> Pending</span>
+    </div>
+    <div class="p-3">
+        <?php foreach ($pendingApprovals as $app): ?>
+            <?php $colLabel = (($app['college'] ?? 'ALL') === 'ALL') ? 'All Colleges' : $app['college']; ?>
+            <div style="background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:1rem; margin-bottom:0.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+                <div>
+                    <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem; flex-wrap:wrap;">
+                        <h5 style="margin:0; font-size:1rem; font-weight:700;"><?= htmlspecialchars($app['clearance_name']) ?></h5>
+                        <span class="badge bg-primary" style="font-size:0.76rem;"><?= htmlspecialchars($colLabel) ?></span>
+                    </div>
+                    <div style="font-size:0.85rem; color:var(--text-muted);">
+                        <span>Academic Year: <strong><?= htmlspecialchars($app['school_year']) ?></strong></span>
+                        <span class="mx-2">&bull;</span>
+                        <span><?= htmlspecialchars($colLabel) ?> Students: <strong><?= (int)$app['student_count'] ?></strong></span>
+                    </div>
+                </div>
+                <div style="display:flex; gap:0.5rem; align-items:center;">
+                    <form action="<?= BASE_URL ?>signatory/approvals/approve" method="POST" style="margin:0;"
+                          onsubmit="return confirmAction(this, 'Approve <?= htmlspecialchars(addslashes($colLabel)) ?> for this clearance? Students from <?= htmlspecialchars(addslashes($colLabel)) ?> will immediately appear to signatories and be emailed.', 'Approve <?= htmlspecialchars(addslashes($colLabel)) ?>', 'btn-success')">
+                        <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
+                        <input type="hidden" name="approval_id" value="<?= $app['id'] ?>">
+                        <input type="hidden" name="clearance_id" value="<?= $app['clearance_id'] ?>">
+                        <button type="submit" class="btn btn-success btn-sm">
+                            <i class="bi bi-check-circle me-1"></i> Approve <?= htmlspecialchars($colLabel) ?>
+                        </button>
+                    </form>
+                    <button type="button" class="btn btn-outline-danger btn-sm"
+                            onclick="openRejectModal(<?= $app['id'] ?>, <?= $app['clearance_id'] ?>, '<?= htmlspecialchars(addslashes($app['clearance_name'] . ' — ' . $colLabel)) ?>')">
+                        <i class="bi bi-x-circle me-1"></i> Reject
+                    </button>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+</div>
+
+<!-- Reject Modal -->
+<div id="rejectClearanceModal" class="modal" style="display:none;">
+    <div class="modal-box" style="max-width:440px;">
+        <div class="modal-header">
+            <h3>Reject College Approval</h3>
+            <button onclick="document.getElementById('rejectClearanceModal').style.display='none'" class="close-btn">✕</button>
+        </div>
+        <form action="<?= BASE_URL ?>signatory/approvals/reject" method="POST">
+            <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
+            <input type="hidden" name="approval_id" id="rejectApprovalId">
+            <input type="hidden" name="clearance_id" id="rejectClearanceId">
+            <div style="padding:1.25rem 1.5rem;">
+                <p>Provide a reason for rejecting <strong id="rejectClearanceName"></strong>. Only this college will be returned to Admin for revision; other colleges are unaffected.</p>
+                <div class="form-group mb-0">
+                    <label>Reason / Note <span class="required">*</span></label>
+                    <textarea name="note" class="form-control" rows="3" required placeholder="Describe what needs to be changed..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('rejectClearanceModal').style.display='none'">Cancel</button>
+                <button type="submit" class="btn btn-danger">Confirm Rejection</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+function openRejectModal(approvalId, clearanceId, name) {
+    document.getElementById('rejectApprovalId').value = approvalId;
+    document.getElementById('rejectClearanceId').value = clearanceId;
+    document.getElementById('rejectClearanceName').textContent = name;
+    document.getElementById('rejectClearanceModal').style.display = 'flex';
+}
+</script>
+<?php endif; ?>
+
 <?php if (empty($clearances)): ?>
     <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); padding: 3rem; text-align: center;">
         <i class="bi bi-folder-x" style="font-size: 2.5rem; color: var(--text-muted); opacity: .4;"></i>
@@ -96,6 +174,11 @@ $c        = $selectedClearance;
 $cFlagged = array_sum(array_map(fn($s) => $s['status'] === 'flagged' ? 1 : 0, $students));
 $cCleared = array_sum(array_map(fn($s) => $s['status'] === 'cleared' ? 1 : 0, $students));
 $cPending = count($students) - $cFlagged - $cCleared;
+$cSignablePending = array_sum(array_map(function($s) {
+    if ($s['status'] !== 'pending') return 0;
+    $blocked = !empty($s['is_final']) && (int)($s['other_unapproved_count'] ?? 0) > 0;
+    return $blocked ? 0 : 1;
+}, $students));
 ?>
 
 <div class="page-header mb-4" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border);">
@@ -107,9 +190,16 @@ $cPending = count($students) - $cFlagged - $cCleared;
         <?php endif; ?>
     </div>
     <div style="display:flex; gap:.5rem; align-items:center; flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary" onclick="openConfirmAllModal()">
-            <i class="bi bi-check2-all me-1"></i> Sign All
-        </button>
+        <?php if ($cSignablePending > 0): ?>
+            <button type="button" class="btn btn-primary" onclick="openConfirmAllModal()">
+                <i class="bi bi-check2-all me-1"></i> Sign All
+            </button>
+        <?php else: ?>
+            <button type="button" class="btn btn-primary" disabled
+                    title="<?= !empty($isDean) && $cPending > 0 ? 'Locked until other offices clear pending students' : 'No pending students to sign' ?>">
+                <i class="bi <?= !empty($isDean) && $cPending > 0 ? 'bi-lock-fill' : 'bi-check2-all' ?> me-1"></i> Sign All
+            </button>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -122,14 +212,22 @@ $cPending = count($students) - $cFlagged - $cCleared;
     <span class="badge bg-warning text-dark"><i class="bi bi-clock"></i> <?= $cPending ?> pending</span>
 </div>
 
+<?php if (!empty($isDean)): ?>
+<div style="display:flex; align-items:center; gap:0.5rem; padding:0.55rem 0.9rem; margin-bottom:1.1rem; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; color:#1e40af; font-size:0.85rem;">
+    <i class="bi bi-lock-fill" style="flex-shrink:0;"></i>
+    <span>As Dean, you are the final signatory. Students with a locked <strong>Sign</strong> button cannot be signed until all other assigned offices have cleared them.</span>
+</div>
+<?php endif; ?>
+
 <!-- All Offices Clearance Progress — Dean only (A11) -->
 <?php if (!empty($isDean) && !empty($otherSignatoryProgress)): ?>
 <div class="card mb-4" style="background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,0.06); overflow:hidden;">
-    <div style="padding:0.75rem 1.25rem; background:var(--surface2); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+    <div id="all-offices-progress-header" onclick="toggleAllOfficesProgress()"
+         style="padding:0.75rem 1.25rem; background:var(--surface2); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
         <h5 style="margin:0; font-weight:700; font-size:1rem;"><i class="bi bi-bar-chart-line me-2"></i>All Offices Progress</h5>
-        <span class="text-muted" style="font-size:0.82rem;">Visible to Dean only &mdash; expand a row to see flagged students</span>
+        <i id="all-offices-progress-icon" class="bi bi-chevron-down" style="color:var(--text-muted); transition:transform .2s;"></i>
     </div>
-    <div class="table-responsive">
+    <div id="all-offices-progress-body" class="table-responsive">
         <table class="data-table mb-0" style="width:100%; font-size:0.88rem;">
             <thead>
                 <tr style="background:var(--surface2);">
@@ -144,16 +242,12 @@ $cPending = count($students) - $cFlagged - $cCleared;
             <tbody>
             <?php foreach ($otherSignatoryProgress as $p): ?>
                 <?php
-                $sigId   = null;
-                // Find the signatory_id key whose first row matches this office+full_name
-                foreach ($flaggedBySignatory as $sid => $rows) {
-                    if ($rows[0]['office'] === $p['office'] && $rows[0]['signatory_name'] === $p['full_name']) {
-                        $sigId = $sid;
-                        break;
-                    }
-                }
-                $hasFlagged  = $sigId !== null && !empty($flaggedBySignatory[$sigId]);
-                $expandRowId = 'dean-sig-expand-' . md5($p['office'] . $p['full_name']);
+                $sigId       = (int)$p['signatory_id'];
+                $hasFlagged  = !empty($flaggedBySignatory[$sigId]);
+                $expandRowId = 'dean-sig-expand-' . $sigId;
+                $officeLabel = !empty($p['scope_value'])
+                    ? $p['scope_value'] . ' ' . $p['office']
+                    : $p['office'];
                 ?>
                 <tr class="border-bottom" style="cursor:<?= $hasFlagged ? 'pointer' : 'default' ?>;"
                     <?php if ($hasFlagged): ?>onclick="toggleDeanRow('<?= $expandRowId ?>', this)"<?php endif; ?>>
@@ -162,7 +256,7 @@ $cPending = count($students) - $cFlagged - $cCleared;
                             <i class="bi bi-chevron-right" id="icon-<?= $expandRowId ?>" style="transition:transform .2s;"></i>
                         <?php endif; ?>
                     </td>
-                    <td style="padding:0.5rem 1rem;"><strong><?= htmlspecialchars($p['office']) ?></strong></td>
+                    <td style="padding:0.5rem 1rem;"><strong><?= htmlspecialchars($officeLabel) ?></strong></td>
                     <td style="padding:0.5rem 1rem;" class="text-muted"><?= htmlspecialchars($p['full_name']) ?></td>
                     <td class="text-center" style="padding:0.5rem 1rem;"><span class="badge bg-success"><?= (int)$p['signed_count'] ?></span></td>
                     <td class="text-center" style="padding:0.5rem 1rem;"><span class="badge bg-warning text-dark"><?= (int)$p['pending_count'] ?></span></td>
@@ -179,7 +273,7 @@ $cPending = count($students) - $cFlagged - $cCleared;
                     <td></td>
                     <td colspan="5" style="padding:0.6rem 1.25rem 0.9rem;">
                         <div style="font-size:0.82rem; font-weight:600; color:var(--text-muted); margin-bottom:0.4rem; text-transform:uppercase; letter-spacing:0.04em;">
-                            <i class="bi bi-flag-fill text-danger me-1"></i> Flagged students by <?= htmlspecialchars($p['office']) ?>
+                            <i class="bi bi-flag-fill text-danger me-1"></i> Flagged students by <?= htmlspecialchars($officeLabel) ?>
                         </div>
                         <table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
                             <thead>
@@ -285,12 +379,12 @@ $cPending = count($students) - $cFlagged - $cCleared;
             <table class="data-table m-0" style="width: 100%;">
                 <thead>
                     <tr style="background: var(--surface2);">
-                        <th class="py-3 px-3" style="width:40px;">
+                        <th style="width:28px; padding: 0.75rem 0.25rem 0.75rem 1rem;">
                             <input type="checkbox" id="select-all-chk" title="Select all pending"
                                    onchange="toggleSelectAll(this.checked)"
                                    style="width:16px; height:16px; cursor:pointer; accent-color:var(--primary);">
                         </th>
-                        <th>Student ID</th>
+                        <th style="padding-left: 0.35rem;">Student ID</th>
                         <th>Name</th>
                         <th>College</th>
                         <th>Program</th>
@@ -320,7 +414,7 @@ $cPending = count($students) - $cFlagged - $cCleared;
                             data-college="<?= strtolower(htmlspecialchars($s['college'])) ?>"
                             data-course="<?= strtolower(htmlspecialchars($s['course'])) ?>"
                             data-year="<?= htmlspecialchars($s['year_level']) ?>">
-                            <td class="py-3 px-3">
+                            <td style="width:28px; padding: 0.75rem 0.25rem 0.75rem 1rem;">
                                 <?php if ($s['status'] === 'pending'): ?>
                                     <?php if ($deanBlocked): ?>
                                         <input type="checkbox" disabled title="Waiting for other offices to clear" style="width:16px; height:16px; opacity:0.35; cursor:not-allowed;">
@@ -332,7 +426,7 @@ $cPending = count($students) - $cFlagged - $cCleared;
                                     <?php endif; ?>
                                 <?php endif; ?>
                             </td>
-                            <td><strong><?= htmlspecialchars($s['student_number']) ?></strong></td>
+                            <td style="padding-left: 0.35rem;"><strong><?= htmlspecialchars($s['student_number']) ?></strong></td>
                             <td><?= htmlspecialchars($s['last_name']) ?>, <?= htmlspecialchars($s['first_name']) ?></td>
                             <td><?= htmlspecialchars($s['college']) ?></td>
                             <td><?= htmlspecialchars($s['course']) ?></td>
@@ -342,8 +436,6 @@ $cPending = count($students) - $cFlagged - $cCleared;
                                     <span class="badge bg-danger">Flagged</span>
                                 <?php elseif ($s['status'] === 'cleared'): ?>
                                     <span class="badge bg-success">Cleared</span>
-                                <?php elseif ($deanBlocked): ?>
-                                    <span class="badge bg-secondary" title="Waiting for other offices to sign first"><i class="bi bi-hourglass-split"></i> Awaiting Others</span>
                                 <?php else: ?>
                                     <span class="badge bg-warning text-dark">Pending</span>
                                 <?php endif; ?>
@@ -360,8 +452,8 @@ $cPending = count($students) - $cFlagged - $cCleared;
                             <td class="text-end" style="white-space:nowrap;">
                                 <div class="action-cell" style="display:flex; justify-content:flex-end; gap:0.4rem; align-items:center;">
                                     <?php if ($s['status'] === 'flagged'): ?>
-                                        <button type="button" class="btn btn-success btn-sm" onclick="openUnflagModal(<?= $selectedCid ?>, <?= $s['id'] ?>, '<?= htmlspecialchars(addslashes($s['first_name'] . ' ' . $s['last_name'])) ?>')" <?= $deanBlocked ? 'disabled title="Cannot sign until other offices clear this student"' : '' ?>>
-                                            <i class="bi bi-check2"></i> Sign
+                                        <button type="button" class="btn btn-success btn-sm" onclick="openUnflagModal(<?= $selectedCid ?>, <?= $s['id'] ?>, '<?= htmlspecialchars(addslashes($s['first_name'] . ' ' . $s['last_name'])) ?>')" <?= $deanBlocked ? 'disabled title="Locked until all other offices clear this student"' : '' ?>>
+                                            <i class="bi <?= $deanBlocked ? 'bi-lock-fill' : 'bi-check2' ?>"></i> Sign
                                         </button>
                                     <?php elseif ($s['status'] === 'cleared'): ?>
                                         <span class="badge bg-success" style="padding:0.4rem 0.6rem;"><i class="bi bi-check2"></i> Signed</span>
@@ -371,8 +463,8 @@ $cPending = count($students) - $cFlagged - $cCleared;
                                         </button>
                                     <?php else: ?>
                                         <?php if ($deanBlocked): ?>
-                                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled title="Waiting for other offices to clear this student first">
-                                                <i class="bi bi-hourglass-split"></i> Awaiting Others
+                                            <button type="button" class="btn btn-success btn-sm" disabled title="Locked until all other offices clear this student">
+                                                <i class="bi bi-lock-fill"></i> Sign
                                             </button>
                                         <?php else: ?>
                                             <form action="<?= BASE_URL ?>signatory/students/clear" method="POST" style="margin:0; display:inline;">
@@ -389,11 +481,6 @@ $cPending = count($students) - $cFlagged - $cCleared;
                                             <i class="bi bi-flag"></i> Flag
                                         </button>
                                     <?php endif; ?>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm"
-                                            onclick="openRequirementsModal(<?= $selectedCid ?>, <?= $s['id'] ?>, '<?= htmlspecialchars(addslashes($s['last_name'] . ', ' . $s['first_name'])) ?>')"
-                                            title="Manage Requirements / Uploads">
-                                        <i class="bi bi-paperclip"></i>
-                                    </button>
                                 </div>
                             </td>
                         </tr>
@@ -501,43 +588,6 @@ $cPending = count($students) - $cFlagged - $cCleared;
         </form>
     </div>
 </div>
-
-<!-- ===== Requirements Modal ===== -->
-<div id="requirements-modal" class="modal" style="display:none;" onclick="closeRequirementsModalOnOverlay(event)">
-    <div class="modal-box" style="max-width: 580px;">
-        <div class="modal-header">
-            <h3><i class="bi bi-paperclip me-1"></i> Student Requirements</h3>
-            <button type="button" class="modal-close" onclick="closeRequirementsModal()">✕</button>
-        </div>
-        <div class="modal-body">
-            <p class="mb-3">Student: <strong id="req-modal-student-name"></strong></p>
-
-            <!-- Upload Box -->
-            <form action="<?= BASE_URL ?>signatory/students/upload-requirement" method="POST" enctype="multipart/form-data" class="mb-3" style="background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:0.9rem;">
-                <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
-                <input type="hidden" name="clearance_id" id="req-upload-clearance-id">
-                <input type="hidden" name="student_id"   id="req-upload-student-id">
-                <label class="form-label" style="font-weight:600; font-size:0.85rem;">Upload Document (PDF, JPG, PNG &mdash; max 5MB)</label>
-                <div style="display:flex; gap:0.5rem; align-items:center;">
-                    <input type="file" name="requirement" class="form-control form-control-sm" required accept=".pdf,.jpg,.jpeg,.png,.webp" style="flex:1;">
-                    <button type="submit" class="btn btn-primary btn-sm">
-                        <i class="bi bi-upload me-1"></i> Upload
-                    </button>
-                </div>
-            </form>
-
-            <h5 style="font-size:0.92rem; font-weight:700; margin-bottom:0.5rem;">Uploaded Files</h5>
-            <div id="req-files-container" style="max-height:220px; overflow-y:auto;">
-                <div class="text-center py-3 text-muted"><span class="spinner-border spinner-border-sm"></span> Loading...</div>
-            </div>
-        </div>
-        <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeRequirementsModal()">Close</button>
-        </div>
-    </div>
-</div>
-
-
 
 <script>
 // ---- Single flag modal ----
@@ -715,6 +765,18 @@ function clearFilters() {
     applyFilters();
 }
 
+// ---- Dean: collapse/expand All Offices Progress card ----
+function toggleAllOfficesProgress() {
+    const body   = document.getElementById('all-offices-progress-body');
+    const icon   = document.getElementById('all-offices-progress-icon');
+    const header = document.getElementById('all-offices-progress-header');
+    if (!body) return;
+    const isOpen = body.style.display !== 'none';
+    body.style.display = isOpen ? 'none' : '';
+    if (icon) icon.style.transform = isOpen ? 'rotate(-90deg)' : '';
+    if (header) header.style.borderBottom = isOpen ? 'none' : '1px solid var(--border)';
+}
+
 // ---- Dean: expand/collapse flagged-student sub-rows ----
 function toggleDeanRow(rowId, triggerTr) {
     const row  = document.getElementById(rowId);
@@ -725,69 +787,6 @@ function toggleDeanRow(rowId, triggerTr) {
     if (icon) icon.style.transform = isOpen ? '' : 'rotate(90deg)';
 }
 
-// ---- Requirements modal ----
-function openRequirementsModal(cid, sid, studentName) {
-    document.getElementById('req-upload-clearance-id').value = cid;
-    document.getElementById('req-upload-student-id').value   = sid;
-    document.getElementById('req-modal-student-name').textContent = studentName;
-    document.getElementById('requirements-modal').style.display = 'flex';
-
-    const container = document.getElementById('req-files-container');
-    container.innerHTML = '<div class="text-center py-3 text-muted"><span class="spinner-border spinner-border-sm"></span> Loading...</div>';
-
-    fetch('<?= BASE_URL ?>signatory/students/requirements?clearance_id=' + cid + '&student_id=' + sid)
-        .then(r => r.json())
-        .then(files => {
-            if (!files || files.length === 0) {
-                container.innerHTML = '<p class="text-muted small mb-0">No requirements uploaded yet for this student.</p>';
-                return;
-            }
-            let html = '<div class="list-group">';
-            files.forEach(f => {
-                const dateStr = new Date(f.uploaded_at).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'});
-                html += `
-                    <div class="list-group-item d-flex justify-content-between align-items-center p-2 mb-1" style="background:var(--surface); border:1px solid var(--border); border-radius:6px;">
-                        <div>
-                            <strong style="font-size:0.88rem;">${escapeHtml(f.file_name)}</strong>
-                            <div class="text-muted" style="font-size:0.75rem;">
-                                ${escapeHtml(f.signatory_name)} (${escapeHtml(f.office)}) &bull; Initial: <span class="badge bg-secondary" style="font-size:0.7rem;">${escapeHtml(f.initials || 'SIG')}</span> &bull; ${dateStr}
-                            </div>
-                        </div>
-                        <div class="d-flex gap-1">
-                            <a href="<?= BASE_URL ?>signatory/requirements/download?id=${f.id}" class="btn btn-sm btn-outline-primary" target="_blank" title="Download">
-                                <i class="bi bi-download"></i>
-                            </a>
-                            <form action="<?= BASE_URL ?>signatory/students/delete-requirement" method="POST" style="margin:0;" onsubmit="return confirm('Delete this requirement file?')">
-                                <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars($csrfToken ?? '') ?>">
-                                <input type="hidden" name="clearance_id" value="${cid}">
-                                <input type="hidden" name="id" value="${f.id}">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                `;
-            });
-            html += '</div>';
-            container.innerHTML = html;
-        })
-        .catch(() => {
-            container.innerHTML = '<p class="text-danger small mb-0">Failed to load requirements.</p>';
-        });
-}
-
-function closeRequirementsModal() {
-    document.getElementById('requirements-modal').style.display = 'none';
-}
-function closeRequirementsModalOnOverlay(e) {
-    if (e.target === document.getElementById('requirements-modal')) closeRequirementsModal();
-}
-function escapeHtml(str) {
-    if (!str) return '';
-    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 // ---- Escape closes all modals ----
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
@@ -795,7 +794,6 @@ document.addEventListener('keydown', function(e) {
         closeUnflagModal();
         closeConfirmAllModal();
         closeBulkFlagModal();
-        closeRequirementsModal();
     }
 });
 </script>

@@ -111,14 +111,20 @@ try {
     ");
 
     $defaultOffices = [
-        'Library', 'Cashier', 'Guidance Office', 'Department Head',
-        'Dean', 'Director of Student Affairs', 'Registrar',
-        'Department Office', 'Dean Office'
+        'Librarian', 'Cashier', 'Guidance Counselor',
+        'Department Head', 'Dean', 'Director of Student Affairs'
     ];
     $offStmt = $pdo->prepare("INSERT INTO `offices` (`name`) VALUES (?) ON DUPLICATE KEY UPDATE `id` = `id`");
     foreach ($defaultOffices as $off) {
         $offStmt->execute([$off]);
     }
+
+    // Remove deprecated offices and normalize existing signatory office names
+    $pdo->exec("DELETE FROM `offices` WHERE `name` IN ('Library', 'Guidance Office', 'Department Office', 'Dean Office', 'Registrar')");
+    $pdo->exec("UPDATE `signatories` SET `office` = 'Librarian' WHERE LOWER(`office`) = 'library'");
+    $pdo->exec("UPDATE `signatories` SET `office` = 'Guidance Counselor' WHERE LOWER(`office`) IN ('guidance', 'guidance office')");
+    $pdo->exec("UPDATE `signatories` SET `office` = 'Department Head' WHERE LOWER(`office`) = 'department office'");
+    $pdo->exec("UPDATE `signatories` SET `office` = 'Dean' WHERE LOWER(`office`) = 'dean office'");
 
     // Ensure unique keys on signatories for email
     try {

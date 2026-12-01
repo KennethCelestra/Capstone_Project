@@ -166,7 +166,14 @@ class Clearance extends Model
             FROM signatories s
             JOIN clearance_signatories cs ON cs.signatory_id = s.id
             WHERE cs.clearance_id = ?
-            ORDER BY s.full_name ASC
+            ORDER BY
+                CASE
+                    WHEN LOWER(s.office) LIKE '%dean%' THEN 3
+                    WHEN LOWER(s.office) LIKE '%dept%' OR LOWER(s.office) LIKE '%department%' THEN 2
+                    ELSE 1
+                END ASC,
+                s.office ASC,
+                s.full_name ASC
         ");
         $stmt->execute([$clearanceId]);
         return $stmt->fetchAll();
