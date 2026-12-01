@@ -10,15 +10,24 @@
 </div>
 
 <!-- Nav Tabs -->
-<div class="filter-bar mb-4" style="display:flex; gap:0.5rem; border-bottom:1px solid var(--border); padding-bottom:0.5rem;">
-    <button type="button" class="btn btn-secondary active tab-btn" id="tab-btn-programs" onclick="switchDeptTab('programs')">
-        <i class="bi bi-mortarboard me-1"></i> Programs (<?= count($programs) ?>)
+<div style="display:inline-flex; flex-wrap:wrap; gap:0.35rem; background:var(--surface2); border:1px solid var(--border); padding:0.3rem; border-radius:10px; margin-bottom:1.25rem;">
+    <button type="button" id="tab-btn-programs" onclick="switchDeptTab('programs')"
+            style="display:inline-flex; align-items:center; gap:0.45rem; padding:0.45rem 0.95rem; border:none; border-radius:7px; font-size:0.88rem; font-weight:600; cursor:pointer; background:var(--primary); color:#fff; transition:all .15s;">
+        <i class="bi bi-mortarboard"></i>
+        <span>Programs</span>
+        <span class="dept-tab-count" style="background:rgba(255,255,255,0.22); padding:1px 7px; border-radius:999px; font-size:0.75rem;"><?= count($programs) ?></span>
     </button>
-    <button type="button" class="btn btn-secondary tab-btn" id="tab-btn-colleges" onclick="switchDeptTab('colleges')">
-        <i class="bi bi-building me-1"></i> Colleges (<?= count($colleges) ?>)
+    <button type="button" id="tab-btn-colleges" onclick="switchDeptTab('colleges')"
+            style="display:inline-flex; align-items:center; gap:0.45rem; padding:0.45rem 0.95rem; border:none; border-radius:7px; font-size:0.88rem; font-weight:600; cursor:pointer; background:transparent; color:var(--text-muted); transition:all .15s;">
+        <i class="bi bi-building"></i>
+        <span>Colleges</span>
+        <span class="dept-tab-count" style="background:var(--border); color:var(--text); padding:1px 7px; border-radius:999px; font-size:0.75rem;"><?= count($colleges) ?></span>
     </button>
-    <button type="button" class="btn btn-secondary tab-btn" id="tab-btn-offices" onclick="switchDeptTab('offices')">
-        <i class="bi bi-briefcase me-1"></i> Offices (<?= count($offices) ?>)
+    <button type="button" id="tab-btn-offices" onclick="switchDeptTab('offices')"
+            style="display:inline-flex; align-items:center; gap:0.45rem; padding:0.45rem 0.95rem; border:none; border-radius:7px; font-size:0.88rem; font-weight:600; cursor:pointer; background:transparent; color:var(--text-muted); transition:all .15s;">
+        <i class="bi bi-briefcase"></i>
+        <span>Offices</span>
+        <span class="dept-tab-count" style="background:var(--border); color:var(--text); padding:1px 7px; border-radius:999px; font-size:0.75rem;"><?= count($offices) ?></span>
     </button>
 </div>
 
@@ -26,9 +35,21 @@
 <!-- PROGRAMS TAB                               -->
 <!-- ========================================== -->
 <div id="dept-section-programs">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4 style="font-weight:700; margin:0;">Academic Programs</h4>
-        <button class="btn btn-primary" onclick="openAddProgramModal()">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; padding:0.5rem 0 1rem 0;">
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:0.65rem; flex:1 1 320px;">
+            <h4 style="font-weight:700; margin:0; margin-right:0.5rem;">Academic Programs</h4>
+            <input type="text" id="prog-search" class="form-control form-control-sm"
+                   placeholder="Search code or name..." oninput="filterProgramsTable()"
+                   style="max-width:220px;">
+            <select id="prog-college-filter" class="form-select form-select-sm"
+                    onchange="filterProgramsTable()" style="max-width:140px;">
+                <option value="">All Colleges</option>
+                <?php foreach ($colleges as $col): ?>
+                    <option value="<?= strtolower(htmlspecialchars($col['name'])) ?>"><?= htmlspecialchars($col['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <button class="btn btn-primary" style="flex-shrink:0;" onclick="openAddProgramModal()">
             <i class="bi bi-plus-lg me-1"></i> Add Program
         </button>
     </div>
@@ -49,7 +70,9 @@
                         <tr><td colspan="4" class="text-center py-4 text-muted">No programs registered.</td></tr>
                     <?php else: ?>
                         <?php foreach ($programs as $prog): ?>
-                            <tr class="border-bottom">
+                            <tr class="border-bottom prog-row"
+                                data-college="<?= strtolower(htmlspecialchars($prog['college_name'] ?? '')) ?>"
+                                data-search="<?= strtolower(htmlspecialchars(($prog['code'] ?? '') . ' ' . ($prog['name'] ?? ''))) ?>">
                                 <td data-label="College"><span class="badge badge-info"><?= htmlspecialchars($prog['college_name'] ?? '') ?></span></td>
                                 <td data-label="Program Code"><strong><?= htmlspecialchars($prog['code']) ?></strong></td>
                                 <td data-label="Program Name"><?= htmlspecialchars($prog['name']) ?></td>
@@ -80,7 +103,7 @@
 <!-- COLLEGES TAB                               -->
 <!-- ========================================== -->
 <div id="dept-section-colleges" style="display:none;">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; padding:0.5rem 0 1rem 0;">
         <h4 style="font-weight:700; margin:0;">Colleges</h4>
         <button class="btn btn-primary" onclick="document.getElementById('addCollegeModal').style.display='flex'">
             <i class="bi bi-plus-lg me-1"></i> Add College
@@ -128,7 +151,7 @@
 <!-- OFFICES TAB                                -->
 <!-- ========================================== -->
 <div id="dept-section-offices" style="display:none;">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; padding:0.5rem 0 1rem 0;">
         <h4 style="font-weight:700; margin:0;">Signatory Offices</h4>
         <button class="btn btn-primary" onclick="document.getElementById('addOfficeModal').style.display='flex'">
             <i class="bi bi-plus-lg me-1"></i> Add Office
@@ -288,7 +311,7 @@
             <div class="modal-body">
                 <div class="form-group mb-3">
                     <label>Office Name *</label>
-                    <input type="text" name="name" required class="form-control" placeholder="e.g. Guidance Office" style="width:100%;">
+                    <input type="text" name="name" required class="form-control" placeholder="e.g. Guidance Counselor" style="width:100%;">
                 </div>
             </div>
             <div class="modal-footer">
@@ -326,16 +349,25 @@
 <script>
 function switchDeptTab(tab) {
     ['programs', 'colleges', 'offices'].forEach(t => {
-        const sec = document.getElementById('dept-section-' + t);
-        const btn = document.getElementById('tab-btn-' + t);
+        const sec   = document.getElementById('dept-section-' + t);
+        const btn   = document.getElementById('tab-btn-' + t);
+        const badge = btn?.querySelector('.dept-tab-count');
         if (t === tab) {
             sec.style.display = 'block';
-            btn.classList.add('active', 'btn-primary');
-            btn.classList.remove('btn-secondary');
+            btn.style.background = 'var(--primary)';
+            btn.style.color = '#fff';
+            if (badge) {
+                badge.style.background = 'rgba(255,255,255,0.22)';
+                badge.style.color = '#fff';
+            }
         } else {
             sec.style.display = 'none';
-            btn.classList.remove('active', 'btn-primary');
-            btn.classList.add('btn-secondary');
+            btn.style.background = 'transparent';
+            btn.style.color = 'var(--text-muted)';
+            if (badge) {
+                badge.style.background = 'var(--border)';
+                badge.style.color = 'var(--text)';
+            }
         }
     });
 }
@@ -356,6 +388,16 @@ function openEditOfficeModal(id, name) {
     document.getElementById('editOfficeId').value = id;
     document.getElementById('editOfficeName').value = name;
     document.getElementById('editOfficeModal').style.display = 'flex';
+}
+
+function filterProgramsTable() {
+    const q = (document.getElementById('prog-search')?.value || '').trim().toLowerCase();
+    const col = (document.getElementById('prog-college-filter')?.value || '').toLowerCase();
+    document.querySelectorAll('#dept-section-programs tr.prog-row').forEach(tr => {
+        const matchText = !q || (tr.dataset.search || '').includes(q);
+        const matchCol  = !col || (tr.dataset.college || '') === col;
+        tr.style.display = (matchText && matchCol) ? '' : 'none';
+    });
 }
 </script>
 
